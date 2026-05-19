@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Tasks</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 500px; margin: 40px auto; padding: 20px; }
+    .done-task { text-decoration: line-through; color: #999; }
+    li { margin-bottom: 10px; padding: 8px; background: #f5f5f5; border-radius: 6px; display: flex; align-items: center; gap: 8px; }
+    button { padding: 5px 12px; border: none; border-radius: 5px; cursor: pointer; }
+    #addBtn { background: #4CAF50; color: white; }
+    .done-btn { background: #2196F3; color: white; }
+    .edit-btn { background: #FF9800; color: white; }
+    .delete-btn { background: #f44336; color: white; }
+    button:disabled { background: #ccc; cursor: default; }
+    span { flex: 1; }
+  </style>
+</head>
+<body>
+
+<h2>📝 My Tasks</h2>
+
+<input id="taskInput" placeholder="New task...">
+<button id="addBtn">Add</button>
+
+<ul id="taskList"></ul>
+
+<script type="module">
+import { db, auth } from "./firebase.js";
+import { collection, addDoc, deleteDoc, doc, updateDoc, onSnapshot }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+// حماية الصفحة
+onAuthStateChanged(auth, (user) => {
+  if (!user) window.location.href = "login.html";
+});
+
+const taskInput = document.getElementById("taskInput");
+const addBtn = document.getElementById("addBtn");
+const taskList = document.getElementById("taskList");
+const tasksRef = collection(db, "tasks");
+
+// إضافة مهمة
+addBtn.addEventListener("click", async () => {
+  if (!taskInput.value.trim()) return;
+  await addDoc(tasksRef, { text: taskInput.value.trim(), done: false });
+  taskInput.value = "";
+});
+
+// عرض المهام
+onSnapshot(tasksRef, (snapshot) => {
+  taskList.innerHTML = "";
+  snapshot.forEach((docSnap) => {
+    const data = docSnap.data();
+    const li = document.createElement("li");
+    li.innerHTML = `
+      <span class="${data.done ? 'done-task' : ''}">${data.text}</span>
+      <button class="done-btn" onclick="markDone('${docSnap.id}')" ${data.done ? 'disabled' : ''}>Done ✓</button>
+      <button class="edit-btn" onclick="editTask('${docSnap.id}', '${data.text}')">Edit</button>
+      <button class="delete-btn" onclick="deleteTask('${docSnap.id}')">Delete</button>
+    `;
+    taskList.appendChild(li);
+  });
+});
+
+// Done
+window.markDone = async (id) => {
+  await updateDoc(doc(db, "tasks", id), { done: true });
+};
+
+// حذف
+window.deleteTask = async (id) => {
+  await deleteDoc(doc(db, "tasks", id));
+};
+
+// تعديل
+window.editTask = async (id, oldText) => {
+  const newText = prompt("Edit task:", oldText);
+  if (newText) await updateDoc(doc(db, "tasks", id), { text: newText });
+};
+</script>
+
+</body>
+</html>
